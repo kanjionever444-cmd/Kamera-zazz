@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZAZZ AI - DETECTION V4</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; font-family: monospace; }
+        #canvas-container { position: relative; width: 100vw; height: 100vh; }
+        video, canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+        
+        .ui-overlay { position: absolute; top: 10px; left: 10px; z-index: 10; color: #0f0; pointer-events: none; }
+        .controls { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20; }
+        
+        button { 
+            padding: 10px 20px; background: #0f0; color: #000; border: none; 
+            font-weight: bold; cursor: pointer; border-radius: 5px; box-shadow: 0 0 10px #0f0;
+        }
+        .loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #0f0; font-size: 20px; z-index: 100; }
+    </style>
+</head>
+<body>
+
+    <div id="loading" class="loading">LOADING AI MODELS... [KASTA NAGA]</div>
+
+    <div id="canvas-container">
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+    </div>
+
+    <div class="ui-overlay">
+        <h2>ZAZZ AI SYSTEM V4</h2>
+        <p id="status">STATUS: INITIALIZING...</p>
+    </div>
+
+    <div class="controls">
+        <button onclick="switchCamera()">SWITCH CAMERA [FRONT/BACK]</button>
+    </div>
+
+    <script>
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('overlay');
+        const ctx = canvas.getContext('2d');
+        let model = undefined;
+        let currentFacingMode = "environment"; // Default kamera belakang
+
+        // 1. LOAD MODEL AI
+        cocoSsd.load().then(lms => {
+            model = lms;
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('status').innerText = "STATUS: AI ACTIVE";
+            setupCamera();
+        });
+
+        async function setupCamera() {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: currentFacingMode }
+            });
+            video.srcObject = stream;
+            video.onloadeddata = predict;
+        }
+
+        // 2. GANTI KAMERA (SWITCH)
+        function switchCamera() {
+            currentFacingMode = (currentFacingMode === "user") ? "environment" : "user";
+            setupCamera();
+        }
+
+        // 3. DETEKSI & BUAT KOTAK (THE MAGIC)
+        async function predict() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            const predictions = await model.detect(video);
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            predictions.forEach(prediction => {
+                // GAMBAR KOTAK
+                ctx.strokeStyle = "#00FF00";
+                ctx.lineWidth = 4;
+                ctx.strokeRect(...prediction.bbox);
+
+                // TULIS NAMA BARANG/MANUSIA
+                ctx.fillStyle = "#00FF00";
+                ctx.font = "24px monospace";
+                ctx.fillText(
+                    `${prediction.class.toUpperCase()} (${Math.round(prediction.score * 100)}%)`,
+                    prediction.bbox[0], prediction.bbox[1] > 20 ? prediction.bbox[1] - 10 : 20
+                );
+            });
+
+            requestAnimationFrame(predict);
+        }
+    </script>
+</body>
+</html>
